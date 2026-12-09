@@ -1,4 +1,4 @@
-.TH _NIME 1 "2026-11" "_nime 1.9.29" "User Commands"
+.TH _NIME 1 "2026-11" "_nime 1.9.30" "User Commands"
 .SH NAME
 _nime \- browse and watch anime from the terminal
 .SH SYNOPSIS
@@ -32,6 +32,9 @@ for the control socket; without it every episode opens its own window.
 .PP
 When no player is available it prints the stream url, the subtitle url and the
 required referer instead of failing.
+.PP
+On Windows, where neither mpv nor vlc is installed, it fetches a portable mpv
+once into its cache and plays with that.
 .SH OPTIONS
 .TP
 .BR \-c ", " \-\-continue

@@ -12,7 +12,7 @@
 # Foundation, either version 3 of the License, or (at your option) any later
 # version.
 
-version="1.9.29"
+version="1.9.30"
 
 # ---- set this after you fork/upload the repo, it powers `_nime -U` ----------
 repo_user="${_NIME_USER:-optimalguyy}"
@@ -125,7 +125,8 @@ help_info() {
 	Players:
 	  Linux      mpv, then flatpak mpv, then vlc
 	  macOS      iina, then mpv, then vlc
-	  Windows    mpv.exe, then vlc.exe (Git Bash / WSL)
+	  Windows    mpv.exe, then vlc.exe, then a portable mpv that _nime
+	             fetches once (Git Bash / WSL)
 	  Android    mpv-android, then VLC, through am intents (needs termux-am)
 	  iOS (iSH)  prints a tappable vlc:// link
 	  none       prints the stream url so you can open it yourself
@@ -171,7 +172,7 @@ help_info() {
 
 dep_ch() {
 	for _dep in "$@"; do
-		command -v "$_dep" >/dev/null 2>&1 ||
+		command -v "$_dep" >/dev/null 2>&1 || [ -x "$_dep" ] ||
 			die "Program $_dep not found. Install it and try again."
 	done
 }
@@ -286,7 +287,20 @@ check_deps() {
 	fi
 	case "$player_function" in
 		'') printf 'player:\n  none found, the stream url will be printed\n' ;;
-		print) printf 'player:\n  none found, the stream url will be printed\n' ;;
+		print)
+			# windows has no player of its own, and this build fetches one on
+			# the first play, so a deps check must not call that "none"
+			if [ "$os_id" = windows ]; then
+				_wmpv=$(win_mpv_find 2>/dev/null)
+				if [ -n "$_wmpv" ]; then
+					printf 'player:\n  %s\n' "$_wmpv"
+				else
+					printf 'player:\n  portable mpv, fetched on the first play\n'
+				fi
+			else
+				printf 'player:\n  none found, the stream url will be printed\n'
+			fi
+			;;
 		*) printf 'player:\n  %s\n' "$player_function" ;;
 	esac
 	# which app actually receives the stream, not just how it is sent
@@ -2658,12 +2672,76 @@ case "$menu_program" in
 	fzf) dep_ch_failover "fzf" >/dev/null 2>&1 || menu_program=none ;;
 esac
 
+# ---------------------------------------------------------------------------
+# a player on windows, fetched once when the system has none
+# ---------------------------------------------------------------------------
+# windows carries nothing that opens these streams, and asking for an install
+# first left a fresh machine with no player at all: a portable mpv is fetched
+# once into the cache and used from there, so nothing has to be installed by
+# hand
+win_mpv_url="https://github.com/mpv-player/mpv/releases/download/v0.42.0/mpv-v0.42.0-x86_64-w64-mingw32-full.zip"
+
+# win_mpv_find -> the portable mpv.exe that was fetched before
+win_mpv_find() {
+	_wdir="$cache_dir/mpv"
+	[ -d "$_wdir" ] || return 1
+	_wmpv=$(find "$_wdir" -maxdepth 3 -name 'mpv.exe' 2>/dev/null | head -n 1)
+	[ -n "$_wmpv" ] && [ -x "$_wmpv" ] || return 1
+	printf '%s' "$_wmpv"
+}
+
+# win_unzip <zip> <dir>: whichever unpacker a windows shell has
+win_unzip() {
+	if command -v unzip >/dev/null 2>&1; then
+		unzip -oq "$1" -d "$2" >/dev/null 2>&1 && return 0
+	fi
+	command -v python3 >/dev/null 2>&1 || return 1
+	python3 -m zipfile -e "$1" "$2" >/dev/null 2>&1
+}
+
+# win_mpv_get -> a portable mpv.exe is in the cache, fetched when it is not
+win_mpv_get() {
+	win_mpv_find && return 0
+	[ "$os_id" = windows ] || return 1
+	info "Getting a player, one time only (about 66 MB)..."
+	_wwork=$(mktemp -d "${TMPDIR:-/tmp}/_nime-mpv.XXXXXX" 2>/dev/null) || return 1
+	if ! curl -fsSL --retry 2 --max-time 300 -o "$_wwork/mpv.zip" "$win_mpv_url"; then
+		rm -rf "$_wwork"
+		warn "Could not download the player"
+		return 1
+	fi
+	if ! win_unzip "$_wwork/mpv.zip" "$_wwork/x"; then
+		rm -rf "$_wwork"
+		warn "Could not unpack the player"
+		return 1
+	fi
+	_wmpv=$(find "$_wwork/x" -maxdepth 3 -name 'mpv.exe' 2>/dev/null | head -n 1)
+	if [ -z "$_wmpv" ]; then
+		rm -rf "$_wwork"
+		warn "The download held no mpv.exe"
+		return 1
+	fi
+	rm -rf "$cache_dir/mpv"
+	mkdir -p "$cache_dir" 2>/dev/null
+	mv "$(dirname "$_wmpv")" "$cache_dir/mpv" 2>/dev/null
+	rm -rf "$_wwork"
+	win_mpv_find
+}
+
 # ---- player resolution, per platform ----
 if [ -z "$player_function" ]; then
 	case "$os_id" in
 		android) player_function="${_NIME_PLAYER:-android_mpv}" ;;
 		ish) player_function="${_NIME_PLAYER:-iSH}" ;;
-		windows) player_function="${_NIME_PLAYER:-$(dep_ch_failover "mpv.exe,vlc.exe")}" ;;
+		windows)
+			# nothing installed is the normal state on windows, so the portable
+			# player is fetched instead of asking for an install first. a deps
+			# check only looks, it does not pull 66 MB down
+			_wmpv=$(dep_ch_failover "mpv.exe,vlc.exe")
+			[ -z "$_NIME_PLAYER" ] && [ -z "$_wmpv" ] &&
+				[ "$do_check_deps" = 0 ] && _wmpv=$(win_mpv_get)
+			player_function="${_NIME_PLAYER:-$_wmpv}"
+			;;
 		macos)
 			player_function="${_NIME_PLAYER:-$(dep_ch_failover "iina,/Applications/IINA.app/Contents/MacOS/iina-cli,mpv,vlc")}"
 			;;

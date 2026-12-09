@@ -130,6 +130,10 @@ with [Scoop](https://scoop.sh))
 scoop install mpv fzf python yt-dlp ffmpeg
 ```
 
+mpv is the only one of them the playback needs, and even that one is optional:
+when it is missing, `_nime` fetches a portable mpv once into its cache and plays
+with that, so a plain Git Bash on Windows works with nothing installed by hand.
+
 **Windows, WSL2** — use the Debian line *inside* WSL and install a Linux player
 there too; `mpv.exe` on the Windows side is not reachable from inside it.
 
