@@ -44,8 +44,9 @@ _nime -d cyberpunk           # download it instead of playing
 _nime -e 1-3 -d cyberpunk    # three episodes at once
 ```
 
-On Windows, open a new terminal first so the `PATH` change applies, and start it
-with `nime` rather than `_nime`.
+On Windows, open a new terminal first so the `PATH` change applies. Start it with
+`nime` there; `_nime` also works from PowerShell, and inside Git Bash the command
+is always `_nime`.
 
 `_nime --check-deps` says what is installed and what is missing. `_nime -U`
 updates, `_nime -h` lists every flag.

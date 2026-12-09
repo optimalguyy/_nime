@@ -89,7 +89,11 @@ foreach ($f in $files) {
 # quoting tricks to survive cmd: it hands bash the script and the arguments
 $shBin = $binDir -replace '\\', '/'
 
-foreach ($pair in @(@('nime.cmd', '_nime'), @('nime-dl.cmd', '_nime-dl'))) {
+# both names are written, because the script is called _nime and the
+# README says nime on Windows: the one the user types has to be there
+foreach ($pair in @(
+        @('nime.cmd', '_nime'), @('_nime.cmd', '_nime'),
+        @('nime-dl.cmd', '_nime-dl'), @('_nime-dl.cmd', '_nime-dl'))) {
     $cmdFile = Join-Path $binDir $pair[0]
     $script  = $shBin + '/' + $pair[1]
     $lines = @(
@@ -130,6 +134,7 @@ Write-Host ''
 Write-Host 'Open a new terminal so the PATH changes apply, then:'
 Write-Host '  nime cyberpunk' -ForegroundColor Cyan
 Write-Host '  nime -d -e 1 cyberpunk' -ForegroundColor Cyan
+Write-Host 'In Git Bash the same command is _nime; in PowerShell both names work.' -ForegroundColor DarkGray
 Write-Host ''
 Write-Host "Downloads land in $env:USERPROFILE\Downloads\_nime downloads\<series>\."
 Write-Host 'python3 is only used on Linux and macOS to keep one player window; Windows needs no such thing.' -ForegroundColor DarkGray
