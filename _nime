@@ -12,7 +12,7 @@
 # Foundation, either version 3 of the License, or (at your option) any later
 # version.
 
-version="1.9.30"
+version="1.9.31"
 
 # ---- set this after you fork/upload the repo, it powers `_nime -U` ----------
 repo_user="${_NIME_USER:-optimalguyy}"
@@ -1040,6 +1040,9 @@ search_all_sources() {
 	done >"${_tmp}.b" ) &
 	wait
 	_all=$(cat "${_tmp}.a" "${_tmp}.b" 2>/dev/null)
+	# the dating below costs one page per row, which on a slow line is a wait
+	# with nothing on the screen, so say how many rows came back first
+	info "Found $(printf '%s\n' "$_all" | grep -c .) titles"
 	# how many real words the query has: a short acronym may match nothing, but
 	# two real words that match nothing is an answer in itself
 	_sqwords=0
@@ -2690,10 +2693,24 @@ win_mpv_find() {
 	printf '%s' "$_wmpv"
 }
 
-# win_unzip <zip> <dir>: whichever unpacker a windows shell has
+# win_unzip <zip> <dir>: whichever unpacker a windows shell has. a git bash
+# often carries no unzip, and python3 on windows can be a store stub that does
+# nothing at all, so the powershell that every windows has is asked as well
 win_unzip() {
 	if command -v unzip >/dev/null 2>&1; then
 		unzip -oq "$1" -d "$2" >/dev/null 2>&1 && return 0
+	fi
+	if command -v powershell.exe >/dev/null 2>&1 &&
+		command -v cygpath >/dev/null 2>&1; then
+		# powershell is a windows program: a shell path means nothing to it
+		_zz=$(cygpath -w "$1" 2>/dev/null) || _zz=""
+		_zd=$(cygpath -w "$2" 2>/dev/null) || _zd=""
+		if [ -n "$_zz" ] && [ -n "$_zd" ] &&
+			powershell.exe -NoProfile -NonInteractive -Command \
+				"Expand-Archive -LiteralPath '$_zz' -DestinationPath '$_zd' -Force" \
+				>/dev/null 2>&1; then
+			return 0
+		fi
 	fi
 	command -v python3 >/dev/null 2>&1 || return 1
 	python3 -m zipfile -e "$1" "$2" >/dev/null 2>&1
